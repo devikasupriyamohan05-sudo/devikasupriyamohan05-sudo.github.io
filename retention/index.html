@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retention and Hold Check (Sample)</title>
+<style>
+  :root { --ink:#1d1d1f; --muted:#6b6b70; --line:#e4e2dc; --bg:#faf9f6; --card:#fff;
+          --ok:#2f7d4f; --bad:#b3261e; --warn:#b26a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:24px 32px 8px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:14px; }
+  .banner { margin:14px 32px 0; padding:10px 14px; border:1px solid var(--line); background:#fff7ec; border-radius:8px; font-size:13px; color:#6b4a1b; }
+  main { padding:16px 32px 40px; display:grid; gap:20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  section h2 { font-size:15px; margin:0 0 8px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card .n { font-size:26px; font-weight:600; }
+  .card .l { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:500; }
+  .ok { background:#e5f3ea; color:var(--ok); }
+  .bad { background:#fbe5e3; color:var(--bad); }
+  .warn { background:#fdf0dc; color:var(--warn); }
+  .muted { color:var(--muted); }
+  ul.flags li, ol.steps li { margin-bottom:6px; font-size:14px; line-height:1.5; }
+  @media (max-width:800px){ main,header{padding-left:16px;padding-right:16px;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Retention and Hold Check</h1>
+  <div class="sub">Information governance · Sample datasets · As of Dec 22, 2026</div>
+</header>
+<div class="banner">Sample project. Datasets, dates, and classifications are fictional and are not Anthropic data. Disposal decisions stay with counsel; this page only flags what is eligible for review.</div>
+
+<main>
+  <div class="cards" id="cards"></div>
+
+  <section>
+    <h2>Retention status by dataset</h2>
+    <table>
+      <thead><tr><th>Dataset</th><th>Classification</th><th>Created</th><th>Retention</th><th>Age (days)</th><th>Legal hold</th><th>Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Exceptions</h2>
+    <ul class="flags" id="exceptions"></ul>
+  </section>
+
+  <section>
+    <h2>How disposal works</h2>
+    <ol class="steps">
+      <li>Every dataset gets a classification. Unclassified data is never eligible for disposal.</li>
+      <li>Check the retention period against the creation date and the schedule for its class.</li>
+      <li>Check the legal hold register. A held dataset is blocked, even if its retention period has passed.</li>
+      <li>Send eligible items to counsel for approval. Only approved items move to disposal.</li>
+      <li>Record every decision, so the register shows why each dataset was kept or disposed of.</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+const AS_OF = new Date("2026-12-22");
+const DAY = 86400000;
+
+const datasets = [
+  {name:"Sales mailbox export", classification:"Business records", created:"2023-03-01", retentionDays:1095, hold:false},
+  {name:"Support ticket archive", classification:"Business records", created:"2021-01-10", retentionDays:1095, hold:true, holdRef:"Matter C"},
+  {name:"Product chat export", classification:"Internal", created:"2024-11-01", retentionDays:730, hold:false},
+  {name:"Finance shared drive snapshot", classification:"Financial records", created:"2023-06-15", retentionDays:1825, hold:true, holdRef:"Matter A"},
+  {name:"Legacy HRIS export", classification:null, created:"2019-05-20", retentionDays:2555, hold:false},
+  {name:"Regulatory inquiry correspondence", classification:"Regulatory", created:"2025-09-01", retentionDays:2555, hold:false}
+];
+
+function evaluate(d){
+  const ageDays = Math.round((AS_OF - new Date(d.created)) / DAY);
+  const expired = ageDays > d.retentionDays;
+  if(!d.classification) return {ageDays, expired, status:"Needs classification", cls:"warn"};
+  if(d.hold && expired) return {ageDays, expired, status:"Blocked by hold", cls:"bad"};
+  if(d.hold) return {ageDays, expired, status:"Held", cls:"warn"};
+  if(expired) return {ageDays, expired, status:"Eligible for review", cls:"ok"};
+  return {ageDays, expired, status:"Retained", cls:"ok"};
+}
+
+const results = datasets.map(d => ({d, r:evaluate(d)}));
+
+document.getElementById("rows").innerHTML = results.map(({d, r}) => `
+  <tr>
+    <td>${d.name}</td>
+    <td>${d.classification || '<span class="muted">none</span>'}</td>
+    <td>${d.created}</td>
+    <td>${d.retentionDays} days</td>
+    <td>${r.ageDays}</td>
+    <td>${d.hold ? (d.holdRef || "Yes") : '<span class="muted">No</span>'}</td>
+    <td><span class="pill ${r.cls}">${r.status}</span></td>
+  </tr>`).join("");
+
+const count = s => results.filter(x => x.r.status === s).length;
+document.getElementById("cards").innerHTML = [
+  {n:datasets.length, l:"Datasets"},
+  {n:count("Eligible for review"), l:"Eligible for review"},
+  {n:count("Blocked by hold"), l:"Blocked by hold"},
+  {n:count("Needs classification"), l:"Needs classification"}
+].map(c => `<div class="card"><div class="n">${c.n}</div><div class="l">${c.l}</div></div>`).join("");
+
+const flags = [];
+results.forEach(({d, r}) => {
+  if(r.status === "Blocked by hold") flags.push(`${d.name}: past retention but on ${d.holdRef} hold. Do not dispose.`);
+  if(r.status === "Needs classification") flags.push(`${d.name}: no classification. Cannot be scheduled for disposal.`);
+  if(r.status === "Eligible for review") flags.push(`${d.name}: past retention, no hold. Send to counsel for approval.`);
+});
+document.getElementById("exceptions").innerHTML = flags.length
+  ? flags.map(f => `<li>${f}</li>`).join("")
+  : "<li>No exceptions.</li>";
+</script>
+</body>
+</html>
