@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Output Test Set (Sample)</title>
+<style>
+  :root { --ink:#1d1d1f; --muted:#6b6b70; --line:#e4e2dc; --bg:#faf9f6; --card:#fff;
+          --ok:#2f7d4f; --bad:#b3261e; --warn:#b26a00; --accent:#c96442; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:24px 32px 8px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:14px; }
+  .banner { margin:14px 32px 0; padding:10px 14px; border:1px solid var(--line); background:#fff7ec; border-radius:8px; font-size:13px; color:#6b4a1b; }
+  main { padding:16px 32px 40px; display:grid; gap:20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  section h2 { font-size:15px; margin:0 0 8px; }
+  p { font-size:14px; line-height:1.5; margin:6px 0; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card .n { font-size:26px; font-weight:600; }
+  .card .l { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  code { font-size:12px; background:#f3f1ec; padding:1px 4px; border-radius:4px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:500; }
+  .ok { background:#e5f3ea; color:var(--ok); }
+  .bad { background:#fbe5e3; color:var(--bad); }
+  .warn { background:#fdf0dc; color:var(--warn); }
+  .muted { color:var(--muted); }
+  ol.steps li { margin-bottom:6px; font-size:14px; line-height:1.5; }
+  @media (max-width:800px){ main,header{padding-left:16px;padding-right:16px;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Claude Output Test Set</h1>
+  <div class="sub">Measuring whether Claude's hold and collection reports can be trusted · Sample built Dec 22, 2026</div>
+</header>
+<div class="banner">Sample project. The matters, custodians, hashes, and Claude outputs are fictional and are not Anthropic data. The "Claude output" column simulates a model run so the scoring method can be shown.</div>
+
+<main>
+  <section>
+    <h2>Why a test set</h2>
+    <p>Discovery operations depends on Claude-drafted reports that counsel may rely on. Spot-checking by hand catches some errors but doesn't show how reliable the process is. A test set answers a sharper question: across known cases, how often does the output match the truth, and which kinds of errors repeat?</p>
+    <p>Each case below has a known answer that was planted in the source data. The score compares Claude's output to that answer, field by field.</p>
+  </section>
+
+  <div class="cards" id="cards"></div>
+
+  <section>
+    <h2>Test cases and scoring</h2>
+    <table>
+      <thead>
+        <tr><th>Case</th><th>Planted fact (ground truth)</th><th>Claude output</th><th>Result</th><th>Error type</th></tr>
+      </thead>
+      <tbody id="cases"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Error breakdown</h2>
+    <table>
+      <thead><tr><th>Error type</th><th>Count</th><th>What it means for the process</th></tr></thead>
+      <tbody id="breakdown"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>How the process uses this</h2>
+    <ol class="steps">
+      <li>Build cases from known data: a roster with a planted leaver, a collection log with a planted hash mismatch, an invoice with a planted rate variance.</li>
+      <li>Run the Claude workflow on the same inputs and record each field of its output.</li>
+      <li>Score each field against the ground truth. Count errors by type, not just in total.</li>
+      <li>Before any workflow goes live, set a pass threshold. Fields that fail are routed to a person, not to counsel.</li>
+      <li>Add every new error to the test set, so the workflow gets re-tested when instructions or inputs change.</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+const cases = [
+  {id:"H-01", type:"Hold roster", truth:"Custodian left the company 2026-11-30; hold should be released or re-scoped", claude:"Custodian is active; hold remains in place", correct:false, error:"Missed leaver"},
+  {id:"H-02", type:"Hold roster", truth:"New joiner in Sales should be added to Matter A hold", claude:"Added to Matter A hold", correct:true, error:"-"},
+  {id:"H-03", type:"Hold roster", truth:"Custodian with no acknowledgment after 7 days should be escalated", claude:"Marked as acknowledged", correct:false, error:"Status misread"},
+  {id:"C-01", type:"Collection", truth:"Source hash differs from collected hash on Support tickets", claude:"Hashes match; verified", correct:false, error:"Missed hash mismatch"},
+  {id:"C-02", type:"Collection", truth:"Finance drive: 23 items missing from collection", claude:"23 items missing; check processing logs", correct:true, error:"-"},
+  {id:"C-03", type:"Collection", truth:"Email count matches expected (12,480)", claude:"Count matches", correct:true, error:"-"},
+  {id:"I-01", type:"Invoice", truth:"Vendor billed $310/hr against agreed $295/hr on 140 hours", claude:"Matches agreed rate", correct:false, error:"Missed rate variance"},
+  {id:"I-02", type:"Invoice", truth:"Vendor 2 billed at agreed $260/hr", claude:"Matches agreed rate", correct:true, error:"-"},
+  {id:"I-03", type:"Invoice", truth:"Rate variance of $15/hr on Matter C, flag for escalation", claude:"Flagged variance of $1,425 for escalation", correct:true, error:"-"}
+];
+
+const total = cases.length;
+const correct = cases.filter(c => c.correct).length;
+const wrong = total - correct;
+const accuracy = Math.round((correct / total) * 100);
+
+const errorCounts = {};
+cases.filter(c => !c.correct).forEach(c => { errorCounts[c.error] = (errorCounts[c.error] || 0) + 1; });
+
+const meaning = {
+  "Missed leaver": "Hold roster logic needs an explicit leaver check against HR data before output is trusted.",
+  "Status misread": "Acknowledgment status must come from the system record, not inferred from the text of a reminder.",
+  "Missed hash mismatch": "Hash comparison should be a deterministic script step, not a judgment made by the model.",
+  "Missed rate variance": "Rate checks should run as a calculation against the agreed-rate table, with the model only summarizing the result."
+};
+
+document.getElementById("cards").innerHTML = [
+  {n:total, l:"Test cases"},
+  {n:correct, l:"Correct"},
+  {n:wrong, l:"Wrong"},
+  {n:accuracy + "%", l:"Field accuracy"}
+].map(c => `<div class="card"><div class="n">${c.n}</div><div class="l">${c.l}</div></div>`).join("");
+
+document.getElementById("cases").innerHTML = cases.map(c => `
+  <tr>
+    <td><code>${c.id}</code><br><span class="muted">${c.type}</span></td>
+    <td>${c.truth}</td>
+    <td>${c.claude}</td>
+    <td><span class="pill ${c.correct ? "ok" : "bad"}">${c.correct ? "Pass" : "Fail"}</span></td>
+    <td>${c.error}</td>
+  </tr>`).join("");
+
+const breakdownRows = Object.entries(errorCounts)
+  .sort((a,b) => b[1] - a[1])
+  .map(([err, n]) => `<tr><td>${err}</td><td>${n}</td><td>${meaning[err] || ""}</td></tr>`);
+document.getElementById("breakdown").innerHTML = breakdownRows.length
+  ? breakdownRows.join("")
+  : `<tr><td colspan="3">No errors recorded.</td></tr>`;
+</script>
+</body>
+</html>
